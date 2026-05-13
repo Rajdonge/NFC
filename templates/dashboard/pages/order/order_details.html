@@ -1,0 +1,140 @@
+{% extends 'dashboard/components/base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="bg-white rounded-xl shadow p-6 max-w-5xl mx-auto mt-8">
+  
+  <!-- Header & Back Button -->
+  <div class="flex justify-between items-center mb-6">
+    <h1 class="text-2xl font-semibold text-gray-800"><i class="fas fa-shopping-cart"></i> Order Details</h1>
+    <a href="{% url 'admin_orders_list' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}" class="bg-blue-600 hover:bg-blue-800 p-2 rounded-md text-white font-medium">
+      <i class="fas fa-arrow-left mr-1"></i> Back
+    </a>
+  </div>
+
+  <!-- Customer Info -->
+  <div class="mb-6">
+    <h2 class="text-lg font-semibold mb-2">Customer Info</h2>
+    <p><strong>Name:</strong> {{ order.full_name }}</p>
+    <p><strong>Email:</strong> {{ order.email }}</p>
+    <p><strong>Phone:</strong> {{ order.phone }}</p>
+    <p><strong>Address:</strong>
+  <a href="https://www.google.com/maps/search/?api=1&query={{ order.address|urlencode }}+{{ order.city|urlencode }}+{{ order.province|urlencode }}" 
+     target="_blank" 
+     class="text-blue-600 hover:underline">
+    {{ order.address }}, {{ order.city }}, {{ order.province }}, {{ order.postal_code }}
+  </a>
+</p>
+
+  </div>
+
+  <!-- Order Info -->
+  <div class="mb-6">
+    <h2 class="text-lg font-semibold mb-2">Order Info</h2>
+    <p><strong>Order Number:</strong> {{ order.order_number }}</p>
+    <p><strong>Status:</strong> {{ order.get_status_display }}</p>
+    <p><strong>Payment Method:</strong> {{ order.payment_method }}</p>
+    <p><strong>Payment Status:</strong> {{ order.get_payment_status_display }}</p>
+    <p><strong>Transaction ID / Remarks:</strong> {{ order.transaction_id|default:"-" }}</p>
+    <p><strong>Estimated Delivery:</strong> {{ order.estimated_delivery_date|date:"Y-m-d"|default:"No Date" }}</p>
+    <p><strong>Delivered At:</strong> {{ order.delivered_at|date:"Y-m-d h:i A"|default:"-" }}</p>
+    <p><strong>Created At:</strong> {{ order.created_at|date:"Y-m-d h:i A" }}</p>
+  </div>
+
+  <!-- Items Table -->
+  <div class="mb-6 overflow-x-auto">
+    <h2 class="text-lg font-semibold mb-2">Order Items</h2>
+    <table class="w-full border border-gray-200 rounded-lg text-sm">
+      <thead class="bg-gray-100">
+        <tr>
+          <th class="border px-4 py-2">Product</th>
+          <th class="border px-4 py-2">Variant</th>
+          <th class="border px-4 py-2">Quantity</th>
+          <th class="border px-4 py-2">Price</th>
+          <th class="border px-4 py-2">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in order.items.all %}
+        <tr>
+          <td class="border px-4 py-2">{{ item.product.name }}</td>
+          <td class="border px-4 py-2">
+            {% if item.variant.all %}
+              <div class="space-y-1">
+              {% for variant in item.variant.all %}
+  <div class="flex items-center gap-2">
+    <span>{{ variant.name }}</span>
+    {% if variant.price_adjustment != 0 %}
+      <span class="{% if variant.price_adjustment > 0 %}text-green-700{% else %}text-red-600{% endif %}">
+        {% if variant.price_adjustment > 0 %}(+{% else %}(-{% endif %}Rs {{ variant.price_adjustment}}) 
+      </span>
+    {% endif %}
+  </div>
+{% endfor %}
+
+              </div>
+            {% else %}
+              -
+            {% endif %}
+          </td>
+          <td class="border px-4 py-2">{{ item.quantity }}</td>
+          <td class="border px-4 py-2">Rs {{ item.price }}</td>
+          <td class="border px-4 py-2">Rs {{ item.get_total }}</td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="5" class="text-center py-4 text-gray-500">No items found</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pricing Summary -->
+  <div class="mb-6">
+    <h2 class="text-lg font-semibold mb-2">Pricing Summary</h2>
+    <p><strong>Subtotal:</strong> Rs {{ order.subtotal }}</p>
+    <p><strong>Shipping:</strong> Rs {{ order.shipping_cost }}</p>
+    <p><strong>Discount:</strong> Rs {{ order.discount }}</p>
+    <p><strong>Tax({{order.tax_percentage}}):</strong> Rs {{ order.tax_amount }}</p>
+    <p class="text-lg font-semibold"><strong>Total:</strong> Rs {{ order.total }}</p>
+  </div>
+
+  <!-- Vendor-specific invoices (if needed) -->
+  {% if order.invoices.exists %}
+  <div class="mb-6">
+    <h2 class="text-lg font-semibold mb-2">Invoices</h2>
+    <table class="w-full border border-gray-200 rounded-lg text-sm">
+      <thead class="bg-gray-100">
+        <tr>
+          <th class="border px-4 py-2">Invoice #</th>
+          <th class="border px-4 py-2">Vendor</th>
+          <th class="border px-4 py-2">Payment Status</th>
+          <th class="border px-4 py-2">Total</th>
+          <th class="border px-4 py-2">Created At</th>
+          <th class="border px-4 py-2">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for invoice in order.invoices.all %}
+        <tr>
+          <td class="border px-4 py-2">{{ invoice.invoice_number }}</td>
+          <td class="border px-4 py-2">{{ invoice.vendor.shop_name }}</td>
+          <td class="border px-4 py-2">{{ invoice.get_payment_status_display }}</td>
+          <td class="border px-4 py-2">Rs {{ invoice.total }}</td>
+          <td class="border px-4 py-2">{{ invoice.created_at|date:"Y-m-d h:i A" }}</td>
+         <td class="border px-4 py-2 text-center">
+  <a href="{% url 'admin_invoice_detail' invoice.invoice_number %}" class="text-blue-600 hover:text-blue-800">
+    <i class="fas fa-eye"></i>
+  </a>
+</td>
+
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}

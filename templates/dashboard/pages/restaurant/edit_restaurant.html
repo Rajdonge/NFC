@@ -1,0 +1,210 @@
+{% extends 'dashboard/components/base.html' %}
+
+{% load static %}
+
+{% block content %}
+<div class="bg-white rounded-xl shadow p-6">
+  <div class="flex justify-between items-center mb-6">
+    <h1 class="text-2xl font-semibold text-gray-800">Edit Restaurant</h1>
+    <a href="{% url 'admin_restaurant_list' %}" class="text-sm text-blue-600 hover:text-blue-800">Back to list</a>
+  </div>
+
+  <form method="post" action="{% url 'admin_restaurant_update' restaurant.id %}" enctype="multipart/form-data" class="space-y-6">
+    {% csrf_token %}
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div class="md:col-span-2">
+        <label class="block text-sm font-medium text-gray-700">Shop Name</label>
+        <input type="text" name="shop_name" value="{{ restaurant.restaurant_name }}" class="mt-1 block w-full border border-gray-300 rounded-lg p-2.5" required>
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-gray-700">First Name</label>
+        <input type="text" name="first_name" value="{{ restaurant.user.first_name }}" class="mt-1 block w-full border border-gray-300 rounded-lg p-2.5" required>
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-gray-700">Last Name</label>
+        <input type="text" name="last_name" value="{{ restaurant.user.last_name }}" class="mt-1 block w-full border border-gray-300 rounded-lg p-2.5" required>
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-gray-700">Email</label>
+        <input type="email" name="email" value="{{ restaurant.user.email }}" class="mt-1 block w-full border border-gray-300 rounded-lg p-2.5" required>
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-gray-700">Phone</label>
+        <input type="text" name="phone" value="{{ restaurant.phone }}" class="mt-1 block w-full border border-gray-300 rounded-lg p-2.5" required>
+      </div>
+
+      <div class="md:col-span-2">
+        <label class="block text-sm font-medium text-gray-700">Address</label>
+        <input type="text" name="address" value="{{ restaurant.address }}" class="mt-1 block w-full border border-gray-300 rounded-lg p-2.5" required>
+      </div>
+
+      <!-- Province & District -->
+      <div>
+        <label class="block text-sm font-medium text-gray-700">Province</label>
+        <select id="province" name="province" class="mt-1 block w-full border border-gray-300 rounded-lg p-2.5" required {% if request.user.role.role == 'staff' %}disabled{% endif %}>
+          <option value="">Select Province</option>
+          {% for prov in nepal_locations %}
+            <option value="{{ prov.province }}" {% if restaurant.province == prov.province %}selected{% endif %}>{{ prov.province }}</option>
+          {% endfor %}
+        </select>
+        {% if request.user.role.role == 'staff' %}
+        <input type="hidden" name="province" value="{{ restaurant.province }}">
+        {% endif %}
+        {% if request.user.role.role == 'staff' %}
+        <p class="text-red-600 text-sm font-medium mt-2">Can't be changed by staff</p>
+        {% endif %}
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-gray-700">District</label>
+        <select id="district" name="city" class="mt-1 block w-full border border-gray-300 rounded-lg p-2.5" required {% if request.user.role.role == 'staff' %}disabled{% endif %}>
+          <option value="">Select District</option>
+          {% for prov in nepal_locations %}
+            {% if restaurant.province == prov.province %}
+              {% for dist in prov.districts %}
+                <option value="{{ dist }}" {% if restaurant.city == dist %}selected{% endif %}>{{ dist }}</option>
+              {% endfor %}
+            {% endif %}
+          {% endfor %}
+        </select>
+        {% if request.user.role.role == 'staff' %}
+        <input type="hidden" name="city" value="{{ restaurant.city }}">
+        {% endif %}
+        {% if request.user.role.role == 'staff' %}
+        <p class="text-red-600 text-sm font-medium mt-2">Can't be changed by staff</p>
+        {% endif %}
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-gray-700">PAN Number</label>
+        <input type="text" name="pan_number" value="{{ restaurant.pan_number }}" class="mt-1 block w-full border border-gray-300 rounded-lg p-2.5" required>
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-gray-700">Citizenship Number</label>
+        <input type="text" name="citizenship_number" value="{{ restaurant.citizenship_number }}" class="mt-1 block w-full border border-gray-300 rounded-lg p-2.5">
+      </div>
+
+      <!-- QR Image Upload -->
+      <div class="md:col-span-2">
+        <label class="block text-sm font-medium text-gray-700">Payment QR Code</label>
+        {% if restaurant.qr_image %}
+          <img src="{{ restaurant.qr_image.url }}" alt="QR Code" class="h-20 mb-2 border p-1 rounded">
+        {% endif %}
+        <input type="file" name="qr_image" accept="image/*" class="mt-1 block w-full">
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium text-gray-700">Verification Status</label>
+        <select name="verification_status" class="mt-1 block w-full border border-gray-300 rounded-lg p-2.5" {% if request.user.role.role == 'staff' %}disabled{% endif %}>
+          <option value="pending" {% if restaurant.verification_status == 'pending' %}selected{% endif %}>Pending</option>
+          <option value="approved" {% if restaurant.verification_status == 'approved' %}selected{% endif %}>Approved</option>
+          <option value="rejected" {% if restaurant.verification_status == 'rejected' %}selected{% endif %}>Rejected</option>
+        </select>
+        {% if request.user.role.role == 'staff' %}
+          <input type="hidden" name="verification_status" value="{{ restaurant.verification_status }}">
+          {% endif %}
+          {% if request.user.role.role == 'staff' %}
+<p class="text-red-600 text-sm font-medium mt-2">Can't be changed by staff</p>
+{% endif %}
+      </div>
+      
+      
+
+      <div class="md:col-span-2">
+        <label class="block text-sm font-medium text-gray-700">Rejection Reason</label>
+        <textarea name="rejection_reason" rows="3" class="mt-1 block w-full border border-gray-300 rounded-lg p-2.5">{{ restaurant.rejection_reason }}</textarea>
+      </div>
+
+      <!-- Files -->
+      <div>
+        <label class="block text-sm font-medium text-gray-700">Shop Logo</label>
+        {% if restaurant.logo %}
+          <img src="{{ restaurant.logo.url }}" alt="logo" class="h-12 mb-2">
+        {% endif %}
+        <input type="file" name="shop_logo" accept="image/*" class="mt-1 block w-full">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700">Shop Banner</label>
+        {% if restaurant.banner %}
+          <img src="{{ restaurant.banner.url }}" alt="banner" class="h-12 mb-2">
+        {% endif %}
+        <input type="file" name="shop_banner" accept="image/*" class="mt-1 block w-full">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700">PAN Document (pdf/jpg/jpeg/png)</label>
+        {% if restaurant.pan_document %}
+          <a href="{{ restaurant.pan_document.url }}" class="text-blue-600 text-sm" target="_blank">View current</a>
+        {% endif %}
+        <input type="file" name="pan_document" accept=".pdf,image/*" class="mt-1 block w-full">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700">Citizenship Front</label>
+        {% if restaurant.citizenship_front %}
+          <img src="{{ restaurant.citizenship_front.url }}" alt="front" class="h-12 mb-2">
+        {% endif %}
+        <input type="file" name="citizenship_front" accept="image/*" class="mt-1 block w-full">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700">Citizenship Back</label>
+        {% if restaurant.citizenship_back %}
+          <img src="{{ restaurant.citizenship_back.url }}" alt="back" class="h-12 mb-2">
+        {% endif %}
+        <input type="file" name="citizenship_back" accept="image/*" class="mt-1 block w-full">
+      </div>
+    </div>
+
+      <!-- other form fields -->
+    
+      <!-- Visibility Toggle (independent of KYC / Active) -->
+        <div class="mt-2">
+  <label class="inline-flex items-center gap-2">
+    <input type="checkbox" name="is_visible" value="1"
+           {% if restaurant and restaurant.is_active %}checked{% endif %} {% if request.user.role.role == 'staff' %}disabled{% endif %}>
+    <span class="text-gray-700 text-sm">Visible on Platform</span>
+  </label>
+  {% if request.user.role.role == 'staff' %}
+<input type="hidden" name="is_visible" value="{% if restaurant and restaurant.is_active %}1{% endif %}">
+{% endif %}
+{% if request.user.role.role == 'staff' %}
+<p class="text-red-600 text-sm font-medium mt-2">Can't be changed by staff</p>
+{% endif %}
+</div>
+
+
+    <div class="pt-4">
+      <button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition">Update Restaurant</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const locations = {{ nepal_locations|safe }};
+  const provinceSelect = document.getElementById('province');
+  const districtSelect = document.getElementById('district');
+
+  provinceSelect.addEventListener('change', function() {
+    const selectedProvince = this.value;
+    districtSelect.innerHTML = '<option value="">Select District</option>';
+    const prov = locations.find(p => p.province === selectedProvince);
+    if (prov) {
+      prov.districts.forEach(d => {
+        const opt = document.createElement('option');
+        opt.value = d;
+        opt.text = d;
+        districtSelect.appendChild(opt);
+      });
+    }
+  });
+});
+</script>
+
+{% endblock %}
