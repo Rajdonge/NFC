@@ -55,6 +55,31 @@
     font-style: italic;
     margin-top: 4px;
   }
+  /* DataTables custom styling */
+  .dataTables_wrapper .dataTables_length,
+  .dataTables_wrapper .dataTables_filter,
+  .dataTables_wrapper .dataTables_info,
+  .dataTables_wrapper .dataTables_paginate {
+    margin-bottom: 1rem;
+  }
+  .dataTables_wrapper .dataTables_filter input {
+    border: 1px solid #e2e8f0;
+    border-radius: 0.5rem;
+    padding: 0.5rem 1rem;
+    margin-left: 0.5rem;
+  }
+  table.dataTable {
+    margin-top: 1rem !important;
+    margin-bottom: 1rem !important;
+  }
+  table.dataTable thead th {
+    border-bottom: 2px solid #e2e8f0;
+    padding: 1rem 0.75rem;
+  }
+  table.dataTable tbody td {
+    padding: 1rem 0.75rem;
+    vertical-align: middle;
+  }
 </style>
 {% endblock %}
 
@@ -72,36 +97,32 @@
     <table id="pendingOrdersTable" class="display w-full border border-gray-200 rounded-lg text-sm">
       <thead class="bg-gray-100">
         <tr>
-          <th>Order #</th>
-          <th>Customer</th>
-          <th>Products</th>
-          <th>Items</th>
-          <th>Total</th>
-          <th>Payment</th>
-          <th>Status</th>
-          <th>Est. Delivery</th>
-          <th>Created</th>
-          <th>Actions</th>
+          <th width="5%">Order #</th>
+          <th width="12%">Customer</th>
+          <th width="30%">Products</th>
+          <th width="5%">Items</th>
+          <th width="8%">Total</th>
+          <th width="10%">Payment</th>
+          <th width="10%">Status</th>
+          <th width="10%">Est. Delivery</th>
+          <th width="8%">Created</th>
+          <th width="8%">Actions</th>
         </tr>
       </thead>
       <tbody>
         {% for order in orders %}
         <tr>
           <!-- Order Number -->
-                    <!-- Order Number -->
           <td>
             <span class="font-semibold text-gray-900">{{ order.order_number }}</span>
             <div class="text-xs text-gray-500">{{ order.city }}</div>
             <div class="text-xs text-gray-500">
-              {% for item in order.items.all %}
-                {% if forloop.first %}
-                (
-                  {{ item.menu_item.restaurant.restaurant_name }}
-                )
+              {% with order.items.all|first as first_item %}
+                {% if first_item %}
+                ({{ first_item.menu_item.restaurant.restaurant_name }})
                 {% endif %}
-              {% endfor %}
+              {% endwith %}
             </div>
-
           </td>
           
           <!-- Customer -->
@@ -182,14 +203,20 @@
           <td>
             <select class="status-select border border-gray-300 rounded-lg p-2 text-xs font-medium
               {% if order.status == 'pending' %}bg-yellow-50 text-yellow-800
-              {% elif order.status == 'processing' %}bg-blue-50 text-blue-800
-              {% elif order.status == 'shipped' %}bg-indigo-50 text-indigo-800
+              {% elif order.status == 'received' %}bg-blue-50 text-blue-800
+              {% elif order.status == 'preparing' %}bg-purple-50 text-purple-800
+              {% elif order.status == 'ready' %}bg-indigo-50 text-indigo-800
+              {% elif order.status == 'assigned' %}bg-cyan-50 text-cyan-800
+              {% elif order.status == 'picked_up' %}bg-orange-50 text-orange-800
+              {% elif order.status == 'in_transit' %}bg-pink-50 text-pink-800
               {% elif order.status == 'delivered' %}bg-green-50 text-green-800
               {% elif order.status == 'cancelled' %}bg-red-50 text-red-800
               {% endif %}" 
               data-id="{{ order.order_number }}">
               {% for value,label in order_model.STATUS_CHOICES %}
-                <option value="{{ value }}" {% if order.status == value %}selected{% endif %}>{{ label }}</option>
+                {% if value in 'pending,received,preparing,ready,assigned,picked_up,in_transit' %}
+                  <option value="{{ value }}" {% if order.status == value %}selected{% endif %}>{{ label }}</option>
+                {% endif %}
               {% endfor %}
             </select>
           </td>
@@ -255,53 +282,90 @@
 
 <script>
 $(document).ready(function() {
-    $('#pendingOrdersTable').DataTable({
-        pageLength: 10,
-        lengthMenu: [5, 10, 25, 50],
-        ordering: true,
-        order: [[8, 'desc']], // Default sorting by Created date
-        columnDefs: [
-            { orderable: false, targets: [2, 9] }, // Products and Actions columns not sortable
-            { width: '300px', targets: 2 } // Fixed width for products column
-        ],
-        searching: true,
-        language: {
-            lengthMenu: "Show _MENU_ orders",
-            info: "Showing _START_ to _END_ of _TOTAL_ orders",
-            emptyTable: "No pending orders available",
-            search: "_INPUT_",
-            searchPlaceholder: "Search orders..."
-        }
-    });
+    // Check if table has rows before initializing DataTable
+    var $table = $('#pendingOrdersTable');
+    var hasRows = $table.find('tbody tr').length > 0 && !$table.find('tbody tr td[colspan="10"]').length;
+    
+    if (hasRows) {
+        $('#pendingOrdersTable').DataTable({
+            pageLength: 10,
+            lengthMenu: [5, 10, 25, 50],
+            ordering: true,
+            order: [[8, 'desc']], // Default sorting by Created date (index 8)
+            columnDefs: [
+                { orderable: false, targets: [2, 9] }, // Products and Actions columns not sortable
+                { orderable: true, targets: [0, 1, 3, 4, 5, 6, 7, 8] } // All other columns sortable
+            ],
+            searching: true,
+            language: {
+                lengthMenu: "Show _MENU_ orders",
+                info: "Showing _START_ to _END_ of _TOTAL_ orders",
+                infoEmpty: "Showing 0 to 0 of 0 orders",
+                infoFiltered: "(filtered from _MAX_ total orders)",
+                emptyTable: "No pending orders available",
+                search: "Search:",
+                searchPlaceholder: "Search orders...",
+                zeroRecords: "No matching orders found"
+            },
+            responsive: true,
+            autoWidth: false
+        });
+    } else {
+        // If no data, just show a message
+        console.log('No orders to display');
+    }
 });
 
 // AJAX for status change
 function getCookie(name) {
-    const value = `; ${document.cookie}`;
-    const parts = value.split(`; ${name}=`);
-    if (parts.length === 2) return parts.pop().split(';').shift();
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
 }
 
 $(document).on('change', '.status-select', function(){
     const $select = $(this);
     const orderNumber = $select.data('id');
     const status = $select.val();
-    const originalValue = $select.find('option:selected').data('original') || $select.val();
+    const originalValue = $select.find('option:selected').val();
     
     // Disable select during request
     $select.prop('disabled', true);
 
     $.ajax({
-        url: `{% url 'admin_order_change_status' 'ORD00000000000000' %}`.replace('ORD00000000000000', orderNumber),
+        url: `/admin/orders/${orderNumber}/change-status/`,
         type: 'POST',
-        data: { status },
+        data: { 
+            status: status,
+            csrfmiddlewaretoken: getCookie('csrftoken')
+        },
         headers: { 'X-CSRFToken': getCookie('csrftoken') },
         success: function(resp){
             if (resp.success) {
-                // Show success message
                 toastr.success('Order status updated successfully');
-                // Reload page to reflect changes
-                setTimeout(() => location.reload(), 500);
+                // Update status class on select
+                $select.removeClass().addClass('status-select border border-gray-300 rounded-lg p-2 text-xs font-medium');
+                if (status === 'pending') $select.addClass('bg-yellow-50 text-yellow-800');
+                else if (status === 'received') $select.addClass('bg-blue-50 text-blue-800');
+                else if (status === 'preparing') $select.addClass('bg-purple-50 text-purple-800');
+                else if (status === 'ready') $select.addClass('bg-indigo-50 text-indigo-800');
+                else if (status === 'assigned') $select.addClass('bg-cyan-50 text-cyan-800');
+                else if (status === 'picked_up') $select.addClass('bg-orange-50 text-orange-800');
+                else if (status === 'in_transit') $select.addClass('bg-pink-50 text-pink-800');
+                else if (status === 'delivered') $select.addClass('bg-green-50 text-green-800');
+                else if (status === 'cancelled') $select.addClass('bg-red-50 text-red-800');
+                
+                // Optional: reload page after short delay
+                setTimeout(() => location.reload(), 1000);
             } else {
                 toastr.error(resp.message || 'Failed to update order status');
                 $select.val(originalValue);
@@ -309,6 +373,7 @@ $(document).on('change', '.status-select', function(){
             }
         },
         error: function(xhr){
+            console.error('Status update error:', xhr);
             toastr.error('Server error updating order');
             $select.val(originalValue);
             $select.prop('disabled', false);

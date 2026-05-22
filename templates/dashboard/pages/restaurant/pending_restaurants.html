@@ -31,10 +31,10 @@
         {% for vendor in vendors %}
         <tr class="hover:bg-gray-50">
           <td class="px-4 py-3">{{ vendor.id }}</td>
-          <td class="px-4 py-3 font-medium">{{ vendor.shop_name }}</td>
+          <td class="px-4 py-3 font-medium">{{ vendor.restaurant_name }}</td>
           <td class="px-4 py-3">{% if vendor.user %}{{ vendor.user.first_name}} {{vendor.user.last_name}}{% else %}<span class="text-gray-400 italic">N/A</span>{% endif %}</td>
           <td class="px-4 py-3">{{ vendor.get_province_display }}</td>
-          <td class="px-4 py-3">{{ vendor.email }}</td>
+          <td class="px-4 py-3">{{ vendor.user.email }}</td>
           <td class="px-4 py-3">{{ vendor.phone }}</td>
           <td class="px-4 py-3">
             {% if vendor.pan_document %}

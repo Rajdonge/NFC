@@ -114,9 +114,9 @@
             {% with order.items.all as items %}
               {% for item in items|slice:":2" %}
               <div class="product-preview">
-                {% if item.product.main_image %}
-                <img src="{{ item.product.main_image.url }}" 
-                     alt="{{ item.product.name }}" 
+                {% if item.menu_item.image %}
+                <img src="{{ item.menu_item.image.url }}" 
+                     alt="{{ item.menu_item.name }}" 
                      class="product-img">
                 {% else %}
                 <div class="product-img bg-gray-200 flex items-center justify-center">
@@ -125,7 +125,7 @@
                 {% endif %}
                 
                 <div class="product-info">
-                  <div class="product-name">{{ item.product.name }}</div>
+                  <div class="product-name">{{ item.menu_item.name }}</div>
                   <div class="product-meta">
                     Qty: {{ item.quantity }} × Rs {{ item.price|floatformat:0 }}
                   </div>

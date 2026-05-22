@@ -7,8 +7,8 @@
     <meta name="theme-color" content="#3b82f6" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="application-name" content="Hello Bajar Admin" />
-    <title>Admin Panel</title>
+    <meta name="application-name" content="{{ organization.name }}" />
+    <title>{{ organization.name }} - Admin Panel</title>
     {% if organization.logo %}<link rel="icon" href="{{organization.logo.url}}" type="image/x-icon">{% endif %}
     {% if organization.logo %}<link rel="apple-touch-icon" sizes="192x192" href="{{organization.logo.url}}">{% endif %}
     {% if organization.logo %}<link rel="apple-touch-icon" sizes="512x512" href="{{organization.logo.url}}">{% endif %}

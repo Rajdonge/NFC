@@ -278,7 +278,7 @@
                   <!-- Review Button - Only show if order is delivered -->
                   {% if order.status == 'delivered' %}
                   <div class="mt-auto pt-2">
-                    <a href="{% url 'write_review' item.product.id %}?order={{ order.id }}" 
+                    <a href="" 
                        class="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-gradient-to-r from-[var(--primary)] to-[var(--primary-dark)] hover:from-[var(--primary-dark)] hover:to-[var(--primary)] rounded-lg shadow-md hover:shadow-lg transition-all duration-200 transform hover:scale-105">
                       <i class="fa-solid fa-star"></i>
                       <span>Write a Review</span>

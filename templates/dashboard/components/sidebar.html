@@ -46,8 +46,8 @@
         </ul>
       </li>
 
-      <!-- Restaurant Management -->
-      <li>
+      <!-- Restaurant Branch/Vendor Management -->
+      {% comment %} <li>
         <button class="sidebar-dropdown-toggle flex items-center w-full px-4 py-2 rounded-md text-gray-600 font-medium hover:bg-gray-100 transition-all duration-200">
           <i class="fas fa-store-alt w-6 text-center text-gray-500 mr-3"></i>
           <span>Restaurant</span>
@@ -79,7 +79,7 @@
             </a>
           </li>
         </ul>
-      </li>
+      </li> {% endcomment %}
 
       <!-- Menu Section Management -->
       <li>
@@ -181,7 +181,7 @@
       </li>
 
       <!-- Payout Requests -->
-      <li>
+      {% comment %} <li>
         <button class="sidebar-dropdown-toggle flex items-center w-full px-4 py-2 rounded-md text-gray-600 font-medium hover:bg-gray-100 transition-all duration-200">
           <i class="fas fa-file-invoice-dollar w-6 text-center text-gray-500 mr-3"></i>
           <span class="mr-3">Payout</span>
@@ -221,10 +221,10 @@
             </a>
           </li>
         </ul>
-      </li>
+      </li> {% endcomment %}
 
       <!-- Payments -->
-      <li>
+      {% comment %} <li>
         <button class="sidebar-dropdown-toggle flex items-center w-full px-4 py-2 rounded-md text-gray-600 font-medium hover:bg-gray-100 transition-all duration-200">
           <i class="fas fa-wallet w-6 text-center text-gray-500 mr-3"></i>
           <span>Payments</span>
@@ -240,10 +240,10 @@
             </a>
           </li>
         </ul>
-      </li>
+      </li> {% endcomment %}
 
       <!-- Content Management -->
-      <li>
+      {% comment %} <li>
         <button class="sidebar-dropdown-toggle flex items-center w-full px-4 py-2 rounded-md text-gray-600 font-medium hover:bg-gray-100 transition-all duration-200">
           <i class="fas fa-images w-6 text-center text-gray-500 mr-3"></i>
           <span>Content</span>
@@ -267,10 +267,10 @@
             </a>
           </li>
         </ul>
-      </li>
+      </li> {% endcomment %}
 
       <!-- Contact Management -->
-      <li>
+      {% comment %} <li>
         <button class="sidebar-dropdown-toggle flex items-center w-full px-4 py-2 rounded-md text-gray-600 font-medium hover:bg-gray-100 transition-all duration-200">
           <i class="fas fa-envelope w-6 text-center text-gray-500 mr-3"></i>
           <span>Contact</span>
@@ -294,7 +294,7 @@
             </a>
           </li>
         </ul>
-      </li>
+      </li> {% endcomment %}
 
       <!-- Review Management -->
       <li>
@@ -320,24 +320,24 @@
 
 
       <!-- Newsletter -->
-      <li>
+      {% comment %} <li>
         <a href="{% url 'admin_newsletter_list' %}"
            class="sidebar-link flex items-center px-4 py-2 rounded-md font-medium transition-all duration-200
                   {% if request.path == '/admin-dashboard/newsletter/' %}bg-blue-50 text-blue-600 font-semibold{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
           <i class="fas fa-newspaper w-6 text-center text-gray-500 mr-3"></i>
           <span>Newsletter</span>
         </a>
-      </li>
+      </li> {% endcomment %}
 
       <!-- Coupons -->
-      <li>
+      {% comment %} <li>
         <a href="{% url 'admin_coupons_list' %}"
            class="sidebar-link flex items-center px-4 py-2 rounded-md font-medium transition-all duration-200
                   {% if request.path == '/admin-dashboard/coupons/' %}bg-blue-50 text-blue-600 font-semibold{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
           <i class="fas fa-ticket-alt w-6 text-center text-gray-500 mr-3"></i>
           <span>Coupons</span>
         </a>
-      </li>
+      </li> {% endcomment %}
 
       <!-- Organization -->
       <li>
@@ -414,14 +414,14 @@
       </li>
 
       <!-- Restaurant (staff-scoped view) -->
-      <li>
+      {% comment %} <li>
         <a href="{% url 'admin_restaurant_list' %}"
            class="sidebar-link flex items-center px-4 py-2 rounded-md font-medium transition-all duration-200
                   {% if '/admin-dashboard/restaurants/' in request.path %}bg-blue-50 text-blue-600 font-semibold{% else %}text-gray-600 hover:bg-gray-100{% endif %}">
           <i class="fas fa-store-alt w-6 text-center mr-3"></i>
           <span>Restaurants</span>
         </a>
-      </li>
+      </li> {% endcomment %}
 
       <!-- Menu Items (staff-scoped listing) -->
       <li>

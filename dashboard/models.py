@@ -881,9 +881,11 @@ class CouponUsage(models.Model):
 # -------------------------
 class TaxRate(models.Model):
     tax = models.DecimalField(max_digits=5, decimal_places=2, default=13, help_text="Tax percentage (e.g. 13 for 13%)")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
-        return f"{self.tax}"
+        return f"{self.tax}%"
 
 # -------------------------
 #  Invoice
@@ -893,6 +895,20 @@ class Invoice(models.Model):
     order = models.ForeignKey('Order', on_delete=models.CASCADE, related_name='invoices')
     restaurant = models.ForeignKey('Restaurant', on_delete=models.CASCADE, related_name='invoices', null= True, blank= True)
     customer = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
+
+    # Guest customer fields (for non-authenticated users)
+    is_guest = models.BooleanField(default=False)
+    guest_name = models.CharField(max_length=200, blank=True)
+    guest_email = models.EmailField(blank=True)
+    guest_phone = models.CharField(max_length=15, blank=True)
+    
+    # Billing address from order (for both registered and guest users)
+    billing_full_name = models.CharField(max_length=200, blank=True)
+    billing_phone = models.CharField(max_length=15, blank=True)
+    billing_email = models.EmailField(blank=True)
+    billing_address = models.TextField(blank=True)
+    billing_city = models.CharField(max_length=100, blank=True)
+    billing_province = models.CharField(max_length=50, blank=True)
     
     created_at = models.DateTimeField(auto_now_add=True)
     
@@ -911,6 +927,32 @@ class Invoice(models.Model):
     ], default='pending')
     
     notes = models.TextField(blank=True, null=True)
+
+    def get_customer_display_name(self):
+        """Return display name for customer (registered or guest)"""
+        if self.is_guest:
+            return self.guest_name or self.billing_full_name or "Guest Customer"
+        return self.customer.get_full_name() or self.customer.username if self.customer else "Unknown"
+
+    def get_customer_email(self):
+        """Return email (registered or guest)"""
+        if self.is_guest:
+            return self.guest_email or self.billing_email
+        return self.customer.email if self.customer else ""
+
+    def get_customer_phone(self):
+        """Return phone (registered or guest)"""
+        if self.is_guest:
+            return self.guest_phone or self.billing_phone
+        # Try to get phone from user profile
+        if self.customer and hasattr(self.customer, 'profile'):
+            return self.customer.profile.phone
+        return ""
+
+    def get_default_restaurant():
+        """Get the default restaurant for the system"""
+        from .models import Restaurant
+        return Restaurant.objects.first()
 
     def save(self, *args, **kwargs):
         if not self.invoice_number:
@@ -1063,6 +1105,57 @@ class Banner(models.Model):
 # ===========================
 #   Signals 
 # ===========================
+
+@receiver(post_save, sender=Order)
+def auto_create_invoice(sender, instance, created, **kwargs):
+    """Auto-create invoice when order is placed (handles guest customers)"""
+    if created:
+        from .models import Restaurant
+        default_restaurant = Restaurant.objects.first()
+        
+        # Determine if this is a guest order (no user associated or anonymous user)
+        is_guest = instance.user is None
+        
+        # Prepare invoice data
+        invoice_data = {
+            'order': instance,
+            'restaurant': default_restaurant,
+            'subtotal': instance.subtotal,
+            'tax_percentage': instance.tax_percentage,
+            'tax_amount': instance.tax_amount,
+            'discount': instance.discount,
+            'total': instance.total,
+            'shipping_cost': instance.shipping_cost,
+            'payment_status': 'pending' if instance.payment_status == 'unpaid' else 'paid',
+            'notes': f"Invoice for order {instance.order_number}",
+            
+            # Always copy billing/shipping details from order
+            'billing_full_name': instance.full_name,
+            'billing_phone': instance.phone,
+            'billing_email': instance.email,
+            'billing_address': instance.address,
+            'billing_city': instance.city,
+            'billing_province': instance.province,
+        }
+        
+        # Handle guest vs registered user
+        if is_guest:
+            invoice_data['is_guest'] = True
+            invoice_data['guest_name'] = instance.full_name
+            invoice_data['guest_email'] = instance.email
+            invoice_data['guest_phone'] = instance.phone
+            invoice_data['customer'] = None  # No user association
+        else:
+            invoice_data['is_guest'] = False
+            invoice_data['customer'] = instance.user
+            # For registered users, also store their details from order
+            # (in case they change their profile later)
+            invoice_data['guest_name'] = ''  # Clear guest fields
+            invoice_data['guest_email'] = ''
+            invoice_data['guest_phone'] = ''
+        
+        Invoice.objects.create(**invoice_data)
+        print(f"Invoice created for {instance.order_number} (Guest: {is_guest})")
 
 
 @receiver(post_save, sender=Order)

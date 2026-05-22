@@ -3,33 +3,42 @@
 {% block title %}Shopping Cart{% endblock %}
 
 {% block content %}
-{% if request.user.is_authenticated %}
 <div class="container mx-auto px-4 py-6 lg:py-8 max-w-7xl">
   
   <h1 class="text-2xl lg:text-3xl font-bold mb-6 text-[var(--text-primary)]">Shopping Cart</h1>
+
+  <!-- Guest Alert (if not logged in) -->
+  {% if not request.user.is_authenticated and cart_items %}
+  <div class="mb-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+    <div class="flex items-center gap-2 text-sm text-blue-800">
+      <i class="fas fa-info-circle"></i>
+      <span>You're checking out as a guest. <a href="{% url 'login_page' %}" class="font-semibold underline hover:text-blue-900">Log in</a> to track orders and earn rewards.</span>
+    </div>
+  </div>
+  {% endif %}
 
   {% if cart_items %}
   <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6">
 
     <!-- Cart Items Section -->
-    <div class="lg:col-span-2 pr-4">
+    <div class="lg:col-span-2">
       <div class="bg-[var(--bg-light)] border rounded-lg overflow-hidden shadow-[var(--shadow-sm)]">
         
         <!-- Mobile Card View - GROUPED BY RESTAURANT -->
         <div class="block lg:hidden divide-y">
-          {% regroup cart_items by product.restaurant as restaurant_groups %}
+          {% regroup cart_items by menu_item.restaurant as restaurant_groups %}
           
           {% for restaurant, restaurant_items in restaurant_groups %}
           <div class="border-b border-orange-200 py-3">
             <!-- Restaurant Header -->
-            <div class="flex items-center gap-2 mb-3 pb-2 border-b border-orange-200">
+            <div class="flex items-center gap-2 mb-3 pb-2 border-b border-orange-200 px-4">
               <i class="fas fa-store text-orange-600 text-sm"></i>
               <h4 class="font-semibold text-sm text-[var(--text-primary)]">{{ restaurant.restaurant_name }}</h4>
             </div>
             
             <!-- Items in this restaurant -->
             {% for item in restaurant_items %}
-            <div class="cart-item p-4" data-cart-item-id="{{ item.id }}">
+            <div class="cart-item p-4 border-b border-gray-100" data-cart-item-id="{{ item.id }}">
               <div class="flex gap-3 mb-3">
                 <img src="{{ item.menu_item.image.url|default:'https://via.placeholder.com/200' }}" 
                     alt="{{ item.menu_item.name }}" 
@@ -38,11 +47,11 @@
                   <p class="text-[var(--text-primary)] mb-1 font-medium">{{ item.menu_item.name }}</p>
                   
                   <!-- Multiple Variants Display -->
-                  {% if item.variant_list %}
+                  {% if item.options_list %}
                   <div class="space-y-1 mb-2">
-                    {% for variant in item.variant_list %}
+                    {% for variant in item.options_list %}
                     <p class="text-xs text-[var(--text-secondary)]">
-                      <span class="font-medium">{{ variant.get_variant_type_display }}:</span> 
+                      <span class="font-medium">{{ variant.get_option_type_display|default:"Option" }}:</span> 
                       {{ variant.name }}
                       {% if variant.price_adjustment != 0 %}
                       <span class="text-orange-600 font-semibold">
@@ -84,7 +93,7 @@
 
         <!-- Desktop Table View - GROUPED BY RESTAURANT -->
         <div class="hidden lg:block space-y-6">
-          {% regroup cart_items by product.restaurant as restaurant_groups %}
+          {% regroup cart_items by menu_item.restaurant as restaurant_groups %}
           
           {% for restaurant, restaurant_items in restaurant_groups %}
           <div class="border border-orange-200 rounded-lg bg-orange-50 overflow-hidden">
@@ -93,7 +102,7 @@
               <i class="fas fa-store text-orange-600"></i>
               <h4 class="font-semibold text-[var(--text-primary)]">{{ restaurant.restaurant_name }}</h4>
               
-               {% if restaurant_groups|length > 1 %}
+              {% if restaurant_groups|length > 1 %}
               <span class="ml-auto text-sm text-orange-700 bg-white px-3 py-1 rounded">Will prepare separately</span>
               {% endif %}
             </div>
@@ -122,11 +131,11 @@
                           <p class="text-[var(--text-primary)] font-medium mb-1">{{ item.menu_item.name }}</p>
                           
                           <!-- Multiple Variants Display -->
-                          {% if item.variant_list %}
+                          {% if item.options_list %}
                           <div class="space-y-1">
-                            {% for variant in item.variant_list %}
+                            {% for variant in item.options_list %}
                             <p class="text-sm text-[var(--text-secondary)]">
-                              <span class="font-medium">{{ variant.get_variant_type_display }}:</span> 
+                              <span class="font-medium">{{ variant.get_option_type_display|default:"Option" }}:</span> 
                               {{ variant.name }}
                               {% if variant.price_adjustment != 0 %}
                               <span class="text-orange-600 font-semibold text-xs">
@@ -173,24 +182,23 @@
         </div>
       </div>
     </div>
-      <!-- Order Summary Section -->
+    
+    <!-- Order Summary Section -->
     <div class="lg:col-span-1">
       <div class="bg-[var(--bg-light)] border rounded-lg p-6 shadow-[var(--shadow-sm)] sticky top-4">
         <h2 class="text-xl font-bold text-[var(--text-primary)] mb-4">Order Summary</h2>
-          <!--  Multiple Vendors Alert -->
-            
-            <div class="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-              <p class="text-xs text-blue-800">
-                <i class="fas fa-info-circle mr-1"></i>
-                Items from different restaurants will be prepared and delivered separately
-              </p>
-               <p class="text-xs text-blue-800 pt-2">
-                <i class="fas fa-info-circle mr-1"></i>
-                Delivery charges may vary based on restaurant locations and delivery zones.
-              </p>
-            </div>
-            
-          
+        
+        <!-- Multiple Vendors Alert -->
+        <div class="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+          <p class="text-xs text-blue-800">
+            <i class="fas fa-info-circle mr-1"></i>
+            Items from different restaurants will be prepared and delivered separately
+          </p>
+          <p class="text-xs text-blue-800 pt-2">
+            <i class="fas fa-info-circle mr-1"></i>
+            Delivery charges may vary based on restaurant locations and delivery zones.
+          </p>
+        </div>
         
         <div class="space-y-3 mb-6">
           <div class="flex justify-between">
@@ -200,16 +208,16 @@
           <div class="flex justify-between">
             <span class="text-[var(--text-secondary)]">Shipping</span>
             <span class="font-semibold text-[var(--success)]">
-              {% if shipping_cost == 0 %}
+              {% if delivery_fee == 0 %}
                 Free
               {% else %}
-                Rs {{ shipping_cost|floatformat:0 }}
+                Rs {{ delivery_fee|floatformat:0 }}
               {% endif %}
             </span>
           </div>
           <div class="flex justify-between">
-            <span class="text-[var(--text-secondary)]">Tax ({{tax_rate}}%)</span>
-            <span class="font-semibold text-[var(--text-primary)]">Rs {{tax_amount|floatformat:0}}</span>
+            <span class="text-[var(--text-secondary)]">Tax ({{ tax_rate }}%)</span>
+            <span class="font-semibold text-[var(--text-primary)]">Rs {{ tax_amount|floatformat:0 }}</span>
           </div>
           <hr class="my-3 border-[var(--text-secondary)]">
           <div class="flex justify-between text-lg font-bold">
@@ -253,20 +261,9 @@
   {% endif %}
 
 </div>
-{% else %}
-<!-- Redirect to Login for Unauthenticated Users -->
-<div class="container mx-auto px-4 py-6 lg:py-8 max-w-7xl text-center">
-  <h2 class="text-2xl font-bold text-[var(--text-primary)] mb-4">Please Log In</h2>
-  <p class="text-[var(--text-secondary)] mb-6">You need to be logged in to view your shopping cart.</p>
-  <a href="{% url 'login_page' %}" class="inline-block bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-[var(--text-light)] px-8 py-3 rounded-lg font-semibold transition-colors btn btn-primary">
-    Log In
-  </a>
-</div>
-{% endif %}
 {% endblock %}
 
 {% block extra_js %}
-{% if request.user.is_authenticated %}
 <script>
 $(document).ready(function() {
   // Update cart item quantity
@@ -422,5 +419,4 @@ $(document).ready(function() {
   }
 });
 </script>
-{% endif %}
 {% endblock %}

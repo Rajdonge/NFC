@@ -724,12 +724,28 @@ def remove_from_cart(request):
 # ===================
 # Checkout
 # ===================
-@login_required
 def checkout(request):
-    """Handle checkout process and create orders"""
-    cart_items = Cart.objects.filter(user=request.user).select_related(
-        'menu_item', 'menu_item__restaurant'
-    ).prefetch_related('options')
+    """Handle checkout process and create orders for both authenticated and guest users"""
+    
+    # Get cart items for authenticated or guest user
+    if request.user.is_authenticated:
+        cart_items = Cart.objects.filter(user=request.user).select_related(
+            'menu_item', 'menu_item__restaurant'
+        ).prefetch_related('options')
+        session_key = None
+    else:
+        # Guest user - use session key
+        session_key = request.session.session_key
+        if not session_key:
+            request.session.create()
+            session_key = request.session.session_key
+        
+        cart_items = Cart.objects.filter(
+            user__isnull=True,
+            session_key=session_key
+        ).select_related(
+            'menu_item', 'menu_item__restaurant'
+        ).prefetch_related('options')
 
     if not cart_items.exists():
         messages.error(request, "Your cart is empty. Please add items to proceed.")
@@ -745,7 +761,9 @@ def checkout(request):
     if coupon_code:
         try:
             coupon = Coupon.objects.get(code=coupon_code)
-            is_valid, message = coupon.is_valid(user=request.user, cart_items=list(cart_items))
+            # Pass None for user if anonymous
+            user_for_coupon = request.user if request.user.is_authenticated else None
+            is_valid, message = coupon.is_valid(user=user_for_coupon, cart_items=list(cart_items))
             if not is_valid:
                 request.session.pop('coupon_code', None)
                 coupon = None
@@ -802,7 +820,8 @@ def checkout(request):
 
             restaurant_discount = Decimal('0.00')
             if coupon:
-                is_valid, message = coupon.is_valid(user=request.user, cart_items=items)
+                user_for_coupon = request.user if request.user.is_authenticated else None
+                is_valid, message = coupon.is_valid(user=user_for_coupon, cart_items=items)
                 if is_valid:
                     restaurant_discount = coupon.get_discount_amount(subtotal)
                 else:
@@ -816,9 +835,9 @@ def checkout(request):
             max_prep_time = max(prep_times) if prep_times else 15
             estimated_delivery_date = timezone.now() + timedelta(minutes=max_prep_time + (zone.delivery_time_max if zone else 30))
 
-            # Create Order
+            # Create Order - user can be None for guests (your model allows this)
             order = Order.objects.create(
-                user=request.user,
+                user=request.user if request.user.is_authenticated else None,
                 email=email,
                 phone=phone,
                 full_name=full_name,
@@ -852,8 +871,8 @@ def checkout(request):
                 )
                 order_item.options.set(item.options.all())
 
-            # Record coupon usage
-            if coupon and restaurant_discount > 0:
+            # Record coupon usage (only for authenticated users since CouponUsage requires user)
+            if coupon and restaurant_discount > 0 and request.user.is_authenticated:
                 CouponUsage.objects.create(
                     user=request.user,
                     coupon=coupon,
@@ -861,14 +880,26 @@ def checkout(request):
                     used_at=timezone.now(),
                 )
 
-        if coupon and discount > 0:
+        # Update coupon usage count only for authenticated users
+        if coupon and discount > 0 and request.user.is_authenticated:
             coupon.used_count += 1
             coupon.save()
 
-        cart_items.delete()
+        # Clear cart - handle both auth and guest
+        if request.user.is_authenticated:
+            cart_items.delete()
+        else:
+            # For guest, delete only items with current session_key
+            Cart.objects.filter(session_key=session_key).delete()
+        
         request.session.pop('coupon_code', None)
 
         messages.success(request, f"{len(created_orders)} order(s) placed successfully!")
+        
+        # For guests, you might want to store order IDs in session for reference
+        if not request.user.is_authenticated:
+            request.session['last_order_id'] = created_orders[0].id
+        
         return redirect('order_confirmation', order_id=created_orders[0].id)
 
     # --- GET Request ---
@@ -966,12 +997,16 @@ def order_confirmation(request, order_id):
     # Get all invoices
     invoices = Invoice.objects.filter(order__in=orders)
     
-    # Build delivery breakdown
+    # Build delivery breakdown 
     delivery_breakdown = {}
     for invoice in invoices:
-        delivery_breakdown[invoice.restaurant.restaurant_name] = invoice.shipping_cost
+        if invoice.restaurant:
+            restaurant_name = invoice.restaurant.restaurant_name
+        else:
+            restaurant_name = "Platform Delivery"
+        delivery_breakdown[restaurant_name] = invoice.shipping_cost
     
-    # ✅ CALCULATE TOTALS FROM ALL ORDERS
+    # CALCULATE TOTALS FROM ALL ORDERS
     total_subtotal = sum(Decimal(str(o.subtotal)) for o in orders)
     total_shipping = sum(Decimal(str(o.shipping_cost)) for o in orders)
     total_tax = sum(Decimal(str(o.tax_amount)) for o in orders)

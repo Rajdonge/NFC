@@ -1356,12 +1356,6 @@ def admin_restaurant_add(request):
             else:
                 city = request.POST.get('city', '').strip()    
 
-
-
-
-
-
-
             # Create restaurant
             restaurant = Restaurant.objects.create(
                 user=user,
@@ -1661,29 +1655,26 @@ def get_subcategories(request,category_id):
 
 @staff_or_admin_required
 def admin_menuItem_add(request):
-   
-    staff_district = getattr(request, 'staff_district', None)
-
+    """Add a new menu item as admin/staff"""
+    
+    # Get the first active restaurant (since only one exists)
+    restaurant = Restaurant.objects.filter(is_active=True, verification_status='verified').first()
+    
+    if not restaurant:
+        messages.error(request, 'No active restaurant found. Please add a restaurant first.')
+        return redirect('admin_restaurant_add')
+    
     if request.method == 'POST':
         try:
-            # Get required fields
-            restaurant_id = request.POST.get('restaurant')
+            # Get form data (restaurant is auto-set, no need from POST)
             section_id = request.POST.get('menu_section')
             
             # Validate required fields
-            if not restaurant_id or not section_id:
-                messages.error(request, 'Restaurant and Menu Section are required.')
+            if not section_id:
+                messages.error(request, 'Menu Section is required.')
                 return redirect('admin_menuItem_add')
             
-            # Get restaurant
-            restaurant = get_object_or_404(Restaurant, pk=restaurant_id)
-            
-            # Enforce staff district
-            if staff_district and (restaurant.city or '').strip().lower() != staff_district.strip().lower():
-                messages.error(request, 'Forbidden: selected restaurant outside your district.')
-                return redirect('admin_menuItem_add')
-
-            # Get menu section
+            # Get menu section (ensure it belongs to the restaurant)
             menu_section = get_object_or_404(MenuSection, pk=section_id, restaurant=restaurant)
             
             # Create menu item
@@ -1691,12 +1682,12 @@ def admin_menuItem_add(request):
                 restaurant=restaurant,
                 section=menu_section,
                 name=request.POST.get('name'),
-                description=request.POST.get('description'),
+                description=request.POST.get('description', ''),
                 price=Decimal(request.POST.get('price', '0')),
-                prep_time=int(request.POST.get('prep_time', 15)),  # in minutes
-                is_available=True if request.POST.get('is_available') == 'on' else False,
-                is_featured=True if request.POST.get('is_featured') == 'on' else False,
-                is_vegetarian=int(request.POST.get('is_vegetarian', 0)) == 1,
+                prep_time=int(request.POST.get('prep_time', 15)),
+                is_available=request.POST.get('is_available') == 'on',
+                is_featured=request.POST.get('is_featured') == 'on',
+                is_vegetarian=request.POST.get('is_vegetarian') == 'on',
             )
             
             # Handle main image
@@ -1706,14 +1697,8 @@ def admin_menuItem_add(request):
             
             # Handle dietary tags (many-to-many)
             dietary_tags = request.POST.getlist('dietary_tags')
-            for tag_id in dietary_tags:
-                try:
-                    tag = FoodTag.objects.get(id=tag_id)
-                    menu_item.dietary_tags.add(tag)
-                except FoodTag.DoesNotExist:
-                    continue
-            
-            # No options/variants needed for simple food delivery setup
+            if dietary_tags:
+                menu_item.dietary_tags.set(dietary_tags)
             
             messages.success(request, f'Menu item "{menu_item.name}" created successfully!')
             return redirect('admin_menuItems_list')
@@ -1723,15 +1708,11 @@ def admin_menuItem_add(request):
             return redirect('admin_menuItem_add')
     
     # GET request - show form
-    restaurants = Restaurant.objects.filter(is_active=True, verification_status='approved').order_by('restaurant_name')
-    if staff_district:
-        restaurants = restaurants.filter(city__iexact=staff_district)
-    
-    menu_sections = MenuSection.objects.filter(is_active=True).order_by('name')
+    menu_sections = MenuSection.objects.filter(restaurant=restaurant, is_active=True).order_by('order', 'name')
     dietary_tags = FoodTag.objects.all().order_by('name')
     
     return render(request, 'dashboard/pages/menuItem/add_menuItem.html', {
-        'restaurants': restaurants,
+        'restaurant': restaurant,
         'menu_sections': menu_sections,
         'dietary_tags': dietary_tags,
     })
@@ -1741,54 +1722,45 @@ def admin_menuItem_add(request):
 def admin_menuItem_update(request, pk):
     """Update an existing menu item"""
     menu_item = get_object_or_404(MenuItem, pk=pk)
-    staff_district = getattr(request, 'staff_district', None)
-
-    # Staff cannot edit items outside their district
-    if staff_district:
-        item_restaurant_city = getattr(menu_item.restaurant, 'city', '') or ''
-        if item_restaurant_city.strip().lower() != staff_district.strip().lower():
-            messages.error(request, 'Forbidden: item/restaurant outside your district.')
-            return redirect('admin_menuItem_add')
-
+    
+    # Get the restaurant from the menu item
+    restaurant = menu_item.restaurant
+    
     if request.method == 'POST':
         try:
             # Get form data
-            restaurant_id = request.POST.get('restaurant')
             section_id = request.POST.get('menu_section')
             
-            restaurant = get_object_or_404(Restaurant, pk=restaurant_id)
-            
-            # Enforce staff district on selected restaurant
-            if staff_district and (restaurant.city or '').strip().lower() != staff_district.strip().lower():
-                messages.error(request, 'Forbidden: selected restaurant outside your district.')
+            # Validate required fields
+            if not section_id:
+                messages.error(request, 'Menu Section is required.')
                 return redirect('admin_menuItem_update', pk=pk)
-
+            
             # Update menu item fields
-            menu_item.restaurant = restaurant
             menu_item.section = get_object_or_404(MenuSection, pk=section_id, restaurant=restaurant)
             menu_item.name = request.POST.get('name')
-            menu_item.description = request.POST.get('description')
-            menu_item.price = Decimal(request.POST.get('price'))
+            menu_item.description = request.POST.get('description', '')
+            menu_item.price = Decimal(request.POST.get('price', '0'))
             menu_item.prep_time = int(request.POST.get('prep_time', 15))
-            menu_item.is_available = True if request.POST.get('is_available') == 'on' else False
-            menu_item.is_featured = True if request.POST.get('is_featured') == 'on' else False
-            menu_item.is_vegetarian = int(request.POST.get('is_vegetarian', 0)) == 1
+            menu_item.is_available = request.POST.get('is_available') == 'on'
+            menu_item.is_featured = request.POST.get('is_featured') == 'on'
+            menu_item.is_vegetarian = request.POST.get('is_vegetarian') == 'on'
             
             # Handle main image update
             if request.FILES.get('main_image'):
+                # Delete old image if exists
+                if menu_item.image:
+                    menu_item.image.delete()
                 menu_item.image = request.FILES['main_image']
             
             menu_item.save()
-
+            
             # Update dietary tags
-            menu_item.dietary_tags.clear()
             dietary_tags = request.POST.getlist('dietary_tags')
-            for tag_id in dietary_tags:
-                try:
-                    tag = FoodTag.objects.get(id=tag_id)
-                    menu_item.dietary_tags.add(tag)
-                except FoodTag.DoesNotExist:
-                    continue
+            if dietary_tags:
+                menu_item.dietary_tags.set(dietary_tags)
+            else:
+                menu_item.dietary_tags.clear()
             
             messages.success(request, f'Menu item "{menu_item.name}" updated successfully!')
             return redirect('admin_menuItems_list')
@@ -1798,17 +1770,13 @@ def admin_menuItem_update(request, pk):
             return redirect('admin_menuItem_update', pk=pk)
     
     # GET request - show form
-    restaurants = Restaurant.objects.filter(is_active=True, verification_status='approved').order_by('restaurant_name')
-    if staff_district:
-        restaurants = restaurants.filter(city__iexact=staff_district)
-    
-    menu_sections = MenuSection.objects.filter(restaurant=menu_item.restaurant, is_active=True).order_by('name')
+    menu_sections = MenuSection.objects.filter(restaurant=restaurant, is_active=True).order_by('order', 'name')
     dietary_tags = FoodTag.objects.all().order_by('name')
-    selected_tags = menu_item.dietary_tags.all()
+    selected_tags = menu_item.dietary_tags.values_list('id', flat=True)
     
     return render(request, 'dashboard/pages/menuItem/edit_menuItem.html', {
         'menu_item': menu_item,
-        'restaurants': restaurants,
+        'restaurant': restaurant,
         'menu_sections': menu_sections,
         'dietary_tags': dietary_tags,
         'selected_tags': selected_tags,
@@ -1876,25 +1844,26 @@ def admin_menu_sections_list(request):
 @staff_or_admin_required
 def admin_menu_section_add(request):
     """Add a new menu section"""
-    staff_district = getattr(request, 'staff_district', None)
+    
+    # Get the active restaurant
+    restaurant = Restaurant.objects.filter(
+        is_active=True, 
+        verification_status='verified'
+    ).first()
+    
+    if not restaurant:
+        messages.error(request, 'No active restaurant found. Please add a restaurant first.')
+        return redirect('admin_restaurant_add')
     
     if request.method == 'POST':
         try:
-            restaurant_id = request.POST.get('restaurant')
             name = request.POST.get('name')
             
-            if not restaurant_id or not name:
-                messages.error(request, 'Restaurant and section name are required.')
+            if not name:
+                messages.error(request, 'Section name is required.')
                 return redirect('admin_menu_section_add')
             
-            restaurant = get_object_or_404(Restaurant, pk=restaurant_id)
-            
-            # Enforce staff district
-            if staff_district and (restaurant.city or '').strip().lower() != staff_district.strip().lower():
-                messages.error(request, 'Forbidden: selected restaurant outside your district.')
-                return redirect('admin_menu_section_add')
-            
-            # Check for duplicate names in same restaurant
+            # Check for duplicate names
             if MenuSection.objects.filter(restaurant=restaurant, name__iexact=name).exists():
                 messages.error(request, f'Section "{name}" already exists for this restaurant.')
                 return redirect('admin_menu_section_add')
@@ -1905,7 +1874,7 @@ def admin_menu_section_add(request):
                 name=name,
                 description=request.POST.get('description', ''),
                 order=int(request.POST.get('order', 0)),
-                is_active=True if request.POST.get('is_active') == 'on' else False,
+                is_active=request.POST.get('is_active') == 'on',
             )
             
             messages.success(request, f'Menu section "{menu_section.name}" created successfully!')
@@ -1915,13 +1884,9 @@ def admin_menu_section_add(request):
             messages.error(request, f'Error creating menu section: {str(e)}')
             return redirect('admin_menu_section_add')
     
-    # GET request - show form
-    restaurants = Restaurant.objects.filter(is_active=True, verification_status='approved').order_by('restaurant_name')
-    if staff_district:
-        restaurants = restaurants.filter(city__iexact=staff_district)
-    
+    # GET request
     return render(request, 'dashboard/pages/menuSection/add_menu_section.html', {
-        'restaurants': restaurants,
+        'restaurant': restaurant,
     })
 
 
@@ -1929,29 +1894,16 @@ def admin_menu_section_add(request):
 def admin_menu_section_edit(request, pk):
     """Edit an existing menu section"""
     menu_section = get_object_or_404(MenuSection, pk=pk)
-    staff_district = getattr(request, 'staff_district', None)
     
-    # Staff cannot edit sections outside their district
-    if staff_district:
-        section_restaurant_city = getattr(menu_section.restaurant, 'city', '') or ''
-        if section_restaurant_city.strip().lower() != staff_district.strip().lower():
-            messages.error(request, 'Forbidden: section/restaurant outside your district.')
-            return redirect('admin_menu_sections_list')
+    # Get the restaurant (should be the same as menu_section's restaurant)
+    restaurant = menu_section.restaurant
     
     if request.method == 'POST':
         try:
-            restaurant_id = request.POST.get('restaurant')
             name = request.POST.get('name')
             
-            if not restaurant_id or not name:
-                messages.error(request, 'Restaurant and section name are required.')
-                return redirect('admin_menu_section_edit', pk=pk)
-            
-            restaurant = get_object_or_404(Restaurant, pk=restaurant_id)
-            
-            # Enforce staff district
-            if staff_district and (restaurant.city or '').strip().lower() != staff_district.strip().lower():
-                messages.error(request, 'Forbidden: selected restaurant outside your district.')
+            if not name:
+                messages.error(request, 'Section name is required.')
                 return redirect('admin_menu_section_edit', pk=pk)
             
             # Check for duplicate names in same restaurant (excluding current)
@@ -1960,11 +1912,10 @@ def admin_menu_section_edit(request, pk):
                 return redirect('admin_menu_section_edit', pk=pk)
             
             # Update menu section
-            menu_section.restaurant = restaurant
             menu_section.name = name
             menu_section.description = request.POST.get('description', '')
             menu_section.order = int(request.POST.get('order', 0))
-            menu_section.is_active = True if request.POST.get('is_active') == 'on' else False
+            menu_section.is_active = request.POST.get('is_active') == 'on'
             menu_section.save()
             
             messages.success(request, f'Menu section "{menu_section.name}" updated successfully!')
@@ -1975,13 +1926,9 @@ def admin_menu_section_edit(request, pk):
             return redirect('admin_menu_section_edit', pk=pk)
     
     # GET request - show form
-    restaurants = Restaurant.objects.filter(is_active=True, verification_status='approved').order_by('restaurant_name')
-    if staff_district:
-        restaurants = restaurants.filter(city__iexact=staff_district)
-    
     return render(request, 'dashboard/pages/menuSection/edit_menu_section.html', {
         'menu_section': menu_section,
-        'restaurants': restaurants,
+        'restaurant': restaurant,
     })
 
 
@@ -2645,13 +2592,14 @@ def admin_order_invoice_view(request,order_number):
 @staff_or_admin_required
 def admin_invoice_detail(request, invoice_number):
     invoice = get_object_or_404(Invoice, invoice_number=invoice_number)
-    order_items = invoice.order.items.all()
-  
+    
+    # Ensure restaurant is loaded (sometimes select_related helps)
+    invoice = Invoice.objects.select_related('restaurant', 'customer').get(invoice_number=invoice_number)
+    
     return render(request, 'dashboard/pages/order/invoice_detail.html', {
         'invoice': invoice,
-        'order_items': order_items,
+        'now': timezone.now(),
     })
-        
 
     
     
@@ -2719,7 +2667,7 @@ def admin_order_items_json(request, order_number):
 # Review Management
 @admin_required
 def admin_reviews_list(request):
-    reviews = Review.objects.all().order_by('-created_at')
+    reviews = MenuItemReview.objects.all().order_by('-created_at')
     return render(request, 'dashboard/pages/review/reviews_list.html', {'reviews': reviews})
 
 @admin_required
@@ -2727,40 +2675,40 @@ def admin_review_add(request):
     if request.method == 'POST':
         product_id = request.POST.get('product')
         user_id = request.POST.get('user')
-        product = get_object_or_404(Product, pk=product_id)
+        product = get_object_or_404(MenuItem, pk=product_id)
         user = get_object_or_404(User, pk=user_id)
-        Review.objects.create(
-            product=product,
+        MenuItemReview.objects.create(
+            menu_item=product,
             user=user,
             rating=int(request.POST.get('rating')),
             comment=request.POST.get('comment', '')
         )
         messages.success(request, 'Review added successfully.')
         return redirect('admin_reviews_list')
-    products = Product.objects.all()
+    products = MenuItem.objects.all()
     users = User.objects.all()
     return render(request, 'dashboard/pages/review/add_review.html', {'products': products, 'users': users})
 
 @admin_required
 def admin_review_update(request, pk):
-    review = get_object_or_404(Review, pk=pk)
+    review = get_object_or_404(MenuItemReview, pk=pk)
     if request.method == 'POST':
         product_id = request.POST.get('product')
         user_id = request.POST.get('user')
-        review.product = get_object_or_404(Product, pk=product_id)
+        review.menu_item = get_object_or_404(MenuItem, pk=product_id)
         review.user = get_object_or_404(User, pk=user_id)
         review.rating = int(request.POST.get('rating'))
         review.comment = request.POST.get('comment', '')
         review.save()
         messages.success(request, 'Review updated successfully.')
         return redirect('admin_reviews_list')
-    products = Product.objects.all()
+    products = MenuItem.objects.all()
     users = User.objects.all()
     return render(request, 'dashboard/pages/review/edit_review.html', {'review': review, 'products': products, 'users': users})
 
 @admin_required
 def admin_review_delete(request, pk):
-    review = get_object_or_404(Review, pk=pk)
+    review = get_object_or_404(MenuItemReview, pk=pk)
     review.delete()
     messages.success(request, 'Review deleted successfully.')
     return redirect('admin_reviews_list')

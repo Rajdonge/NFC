@@ -26,7 +26,7 @@ SESSION_COOKIE_NAME = 'food_sessionid'
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = ['food.hellobajar.com', 'hellobajar.com', '.hellobajar.com', '*']
+ALLOWED_HOSTS = ['*']
 
 
 # Application definition
@@ -51,8 +51,6 @@ INSTALLED_APPS = [
 
 
 CORS_ALLOWED_ORIGINS =[
-    'https://www.hellobajar.com',
-    'https://www.food.hellobajar.com',
     'http://127.0.0.1:8000',
     'http://localhost:8000',
     
@@ -67,8 +65,6 @@ SESSION_COOKIE_SAMESITE = 'Lax'
 # Share CSRF across subdomains
 # CSRF_COOKIE_DOMAIN = '.hellobajar.com'
 CSRF_TRUSTED_ORIGINS = [
-    'https://hellobajar.com',
-    'https://food.hellobajar.com',
     'http://127.0.0.1:8000',
     'http://localhost:8000',
 ]

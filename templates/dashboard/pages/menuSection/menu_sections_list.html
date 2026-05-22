@@ -13,13 +13,13 @@
 
   <!-- Filter Form -->
   <form method="get" class="mb-4 grid grid-cols-1 md:grid-cols-4 gap-4">
-    <input type="text" name="search" value="{{ request.GET.search }}" placeholder="Search by name or restaurant..." class="border border-gray-300 rounded-lg p-2.5" />
-    <select name="restaurant" class="border border-gray-300 rounded-lg p-2.5">
+    <input type="text" name="search" value="{{ request.GET.search }}" placeholder="Search by name..." class="border border-gray-300 rounded-lg p-2.5" />
+    {% comment %} <select name="restaurant" class="border border-gray-300 rounded-lg p-2.5">
       <option value="">All Restaurants</option>
       {% for r in restaurants %}
         <option value="{{ r.id }}" {% if request.GET.restaurant|default:'' == r.id|stringformat:'s' %}selected{% endif %}>{{ r.restaurant_name }}</option>
       {% endfor %}
-    </select>
+    </select> {% endcomment %}
     <div class="md:col-span-2 flex gap-2">
       <button class="bg-gray-800 text-white px-4 py-2 rounded-lg flex-1 hover:bg-gray-900 transition">Filter</button>
       <a href="?" class="border border-gray-300 px-4 py-2 rounded-lg flex-1 text-center text-gray-700 hover:bg-gray-100 transition">Reset</a>
@@ -40,7 +40,7 @@
     <table class="w-full border border-gray-200 rounded-lg text-sm">
       <thead class="bg-gray-100">
         <tr>
-          <th class="px-4 py-3 text-left">Restaurant</th>
+          {% comment %} <th class="px-4 py-3 text-left">Restaurant</th> {% endcomment %}
           <th class="px-4 py-3 text-left">Section Name</th>
           <th class="px-4 py-3 text-left">Description</th>
           <th class="px-4 py-3 text-center">Order</th>
@@ -51,7 +51,7 @@
       <tbody>
         {% for section in menu_sections %}
         <tr class="hover:bg-gray-50 border-t">
-          <td class="px-4 py-3 font-medium">{{ section.restaurant.restaurant_name }}</td>
+          {% comment %} <td class="px-4 py-3 font-medium">{{ section.restaurant.restaurant_name }}</td> {% endcomment %}
           <td class="px-4 py-3">{{ section.name }}</td>
           <td class="px-4 py-3 text-gray-600">{{ section.description|truncatechars:50 }}</td>
           <td class="px-4 py-3 text-center">{{ section.order }}</td>

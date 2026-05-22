@@ -42,7 +42,7 @@ urlpatterns = [
 
 
 
-        # Delivery Person Management (Admin)
+    # Delivery Person Management (Admin)
     path('delivery-persons/', views.admin_delivery_persons_list, name='admin_delivery_persons_list'),
     path('delivery-persons/create/', views.admin_delivery_person_create, name='admin_delivery_person_create'),
     path('delivery-persons/<int:pk>/edit/', views.admin_delivery_person_edit, name='admin_delivery_person_edit'),

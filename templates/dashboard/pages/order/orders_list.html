@@ -87,12 +87,12 @@
       {% endfor %}
     </select>
     
-    <select name="city" class="border border-gray-300 rounded-lg p-2.5">
+    {% comment %} <select name="city" class="border border-gray-300 rounded-lg p-2.5">
   <option value="">All Districts</option>
   {% for c in cities %}
     <option value="{{ c }}" {% if selected_city == c %}selected{% endif %}>{{ c }}</option>
   {% endfor %}
-</select>
+</select> {% endcomment %}
 
     <div>
       <button class="bg-gray-800 text-white px-4 py-2 rounded-lg w-full">Filter</button>
